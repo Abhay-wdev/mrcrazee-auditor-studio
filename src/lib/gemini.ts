@@ -17,21 +17,36 @@ async function callGeminiJson<T>(parts: Array<Record<string, unknown>>): Promise
   const apiKey = getGeminiApiKey();
   const url = `${GEMINI_API_BASE}/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts }],
-      generationConfig: {
-        temperature: 0.4,
-        responseMimeType: "application/json",
-      },
-    }),
-  });
+  let response: Response | null = null;
+  let lastErrText = "";
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Gemini API error (${response.status}): ${errText}`);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts }],
+        generationConfig: {
+          temperature: 0.4,
+          responseMimeType: "application/json",
+        },
+      }),
+    });
+
+    if (response.ok) {
+      break;
+    }
+
+    lastErrText = await response.text();
+    if ((response.status === 503 || response.status === 429) && attempt < 2) {
+      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+      continue;
+    }
+    throw new Error(`Gemini API error (${response.status}): ${lastErrText}`);
+  }
+
+  if (!response || !response.ok) {
+    throw new Error(`Gemini API error (${response?.status ?? 500}): ${lastErrText}`);
   }
 
   const payload = (await response.json()) as {
