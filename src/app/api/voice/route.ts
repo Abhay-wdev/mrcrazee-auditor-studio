@@ -9,13 +9,40 @@ const ALLOWED_EDGE_VOICES = new Set([
   "en-IN-NeerjaNeural",
 ]);
 
-// Built-in ElevenLabs premade voices available on free & paid tiers
-const ELEVENLABS_VOICES: Record<SpeakerRole, string> = {
-  narrator: "pNInz6obpgDQGcFmaJgB", // Adam
-  character_male_1: "VR6AewLTigWG4xSOukaG", // Arnold (stern/authoritative)
-  character_male_2: "TxGEqnHWrfWFTfGW9XjX", // Josh (young/casual)
-  character_female_1: "21m00Tcm4TlvDq8ikWAM", // Rachel (expressive female)
-};
+// User's curated Indian Hindi/Hinglish ElevenLabs voice cast
+const INDIAN_ELEVENLABS_CAST = {
+  narrator: "3OUAuH7CeDSQhCCijs1Y", // Bunty - Fun Podcast Host
+  male1Dramatic: "CN3wrf4wja2qO5yPhs0E", // Viraj - Dramatic, Powerful and Epic
+  male1Angry: "07wOZZYjn8FIrTIEDQsc", // Vikram - Intense Angry Character
+  male2Annoyed: "m5FhT9sHR5LhnjO9zFtk", // Devrath - Irritated & Annoyed Guy
+  male2Angry: "SFOUR4eYVddkydV15p4f", // Bunty - Angry Young Man
+  femaleExpressive: "ri8liP1yqCYGPK0bBNlt", // Anika - Expressive & Punchy Ads
+  femaleCalm: "U05hO0X5Y4TnTclUk0k7", // Noorie - Calm-Firm Recovery Agent
+  femaleDramatic: "AYVi6Nqm6tERIdzX91I0", // Tia Mirza - Dramatic, Angry Villain
+} as const;
+
+function pickElevenLabsVoice(speaker: SpeakerRole, tone: VoiceTone): string {
+  switch (speaker) {
+    case "narrator":
+      return INDIAN_ELEVENLABS_CAST.narrator;
+    case "character_male_1":
+      return tone === "stern" || tone === "shocked"
+        ? INDIAN_ELEVENLABS_CAST.male1Angry
+        : INDIAN_ELEVENLABS_CAST.male1Dramatic;
+    case "character_male_2":
+      return tone === "stern" || tone === "shocked"
+        ? INDIAN_ELEVENLABS_CAST.male2Angry
+        : INDIAN_ELEVENLABS_CAST.male2Annoyed;
+    case "character_female_1":
+      if (tone === "stern" || tone === "shocked") {
+        return INDIAN_ELEVENLABS_CAST.femaleDramatic;
+      }
+      if (tone === "calm") {
+        return INDIAN_ELEVENLABS_CAST.femaleCalm;
+      }
+      return INDIAN_ELEVENLABS_CAST.femaleExpressive;
+  }
+}
 
 function getEdgeVoiceProfile(
   speaker: SpeakerRole,
@@ -98,7 +125,7 @@ async function synthesizeElevenLabsSegment(
   speaker: SpeakerRole,
   tone: VoiceTone
 ): Promise<Buffer> {
-  const voiceId = ELEVENLABS_VOICES[speaker] ?? ELEVENLABS_VOICES.narrator;
+  const voiceId = pickElevenLabsVoice(speaker, tone);
   const stability = tone === "stern" || tone === "calm" ? 0.65 : 0.4;
   const style = tone === "shocked" || tone === "energetic" ? 0.45 : 0.25;
 
