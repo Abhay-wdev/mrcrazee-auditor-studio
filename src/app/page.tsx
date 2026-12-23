@@ -142,7 +142,11 @@ export default function AuditorStudioPage() {
       const res = await fetch("/api/voice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: plan.fullScript, voice: voiceName }),
+        body: JSON.stringify({
+          text: plan.fullScript,
+          voice: voiceName,
+          dialogueLines: plan.dialogueLines,
+        }),
       });
       if (!res.ok) {
         const errData = (await res.json()) as { error?: string };
@@ -414,9 +418,30 @@ export default function AuditorStudioPage() {
                         {copiedId === "script" ? "Copied!" : "Copy"}
                       </button>
                     </div>
-                    <p className="text-xs leading-relaxed text-zinc-300 bg-zinc-950 p-3.5 rounded-xl border border-zinc-800 whitespace-pre-wrap">
-                      {plan.fullScript}
-                    </p>
+                    {plan.dialogueLines && plan.dialogueLines.length > 0 ? (
+                      <div className="bg-zinc-950 p-3.5 rounded-xl border border-zinc-800 space-y-2 max-h-60 overflow-y-auto">
+                        {plan.dialogueLines.map((line, i) => (
+                          <div key={i} className="text-xs leading-relaxed">
+                            <span
+                              className={`inline-block font-semibold mr-2 px-1.5 py-0.5 rounded text-[10px] uppercase ${
+                                line.speaker === "narrator"
+                                  ? "bg-zinc-800 text-zinc-300"
+                                  : line.speaker === "character_female_1"
+                                  ? "bg-pink-500/20 text-pink-300"
+                                  : "bg-amber-500/20 text-amber-300"
+                              }`}
+                            >
+                              {line.characterName} • {line.tone}
+                            </span>
+                            <span className="text-zinc-200">{line.text}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs leading-relaxed text-zinc-300 bg-zinc-950 p-3.5 rounded-xl border border-zinc-800 whitespace-pre-wrap">
+                        {plan.fullScript}
+                      </p>
+                    )}
 
                     <div className="pt-2 border-t border-zinc-800/80 space-y-2.5">
                       <div className="flex flex-wrap items-center gap-2">

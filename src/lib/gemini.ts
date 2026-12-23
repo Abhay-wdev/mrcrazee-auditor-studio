@@ -73,8 +73,9 @@ export async function generateShortPlan(
 ): Promise<ShortPlan> {
   const prompt = `You are the Creative Director for the YouTube Shorts channel "@MR-Crazee".
 Channel Style:
-- Language: Natural conversational Hinglish (Romanized Hindi + simple English words, easy for Indian youth).
+- Language: Natural conversational Hindi/Hinglish written in clean Devanagari script for Hindi words (so Indian TTS pronounces every word naturally) mixed with common English/Indian terms (like UPI, WhatsApp, ₹40,000, ATM, bank, notice).
 - Content: Jaw-dropping "What If" scenarios, real-life Indian finance/legal awareness stories (UPI, bank rules, rent agreements, refunds), or mind-bending psychology/science facts.
+- Storytelling & Multi-Character Dialogue: Break the narration into dramatic narrator lines + short character dialogues (e.g. Landlord, Friend, Bank Officer, Customer) so the voiceover switches voices and tones dynamically like a radio-drama Short!
 - Visual Signature: 9:16 vertical animated storytelling featuring expressive 2D cartoon / stick-limbed round-headed characters inside rich, warm, 3D-lit Indian environments (tea stalls, banks, offices, streets, living rooms) with clear diegetic Indian signage (2-4 words max so AI renders text cleanly).
 - Pacing: 45-55 seconds total (110-140 words), ultra-strong 3-second curiosity hook, fast payoff, crisp ending.
 
@@ -89,8 +90,16 @@ Return ONLY valid JSON matching this exact schema:
   "title": "Catchy YouTube Shorts title in Hinglish/Hindi with #shorts and 1-2 relevant hashtags",
   "description": "Short SEO description in Hinglish with hashtags",
   "tags": ["string", ... 6 to 10 tags],
-  "hook": "Opening 0-3 sec spoken hook in Hinglish",
-  "fullScript": "Complete 45-55 sec Hinglish narration script (110-140 words, punchy sentences)",
+  "hook": "Opening 0-3 sec spoken hook",
+  "fullScript": "Complete 45-55 sec narration script (110-140 words, punchy sentences)",
+  "dialogueLines": [
+    {
+      "speaker": "narrator" | "character_male_1" | "character_male_2" | "character_female_1",
+      "characterName": "Narrator" | "Makaan Malik" | "Dost" | etc.,
+      "tone": "energetic" | "stern" | "casual" | "shocked" | "calm",
+      "text": "Spoken line for this character/narrator in natural Devanagari Hindi + English terms"
+    }
+  ],
   "estimatedDurationSec": number,
   "masterGeminiWebPrompt": "One cohesive prompt the user can paste into Gemini Web to generate the 9:16 animated story in @MR-Crazee style",
   "scenes": [

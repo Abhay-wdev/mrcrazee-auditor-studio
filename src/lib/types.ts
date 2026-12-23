@@ -9,6 +9,21 @@ export interface ScenePlan {
   geminiWebPrompt: string;
 }
 
+export type SpeakerRole =
+  | "narrator"
+  | "character_male_1"
+  | "character_male_2"
+  | "character_female_1";
+
+export type VoiceTone = "energetic" | "stern" | "casual" | "shocked" | "calm";
+
+export interface DialogueLine {
+  speaker: SpeakerRole;
+  characterName: string;
+  tone: VoiceTone;
+  text: string;
+}
+
 export interface ShortPlan {
   topic: string;
   category: StoryCategory;
@@ -17,6 +32,7 @@ export interface ShortPlan {
   tags: string[];
   hook: string;
   fullScript: string;
+  dialogueLines?: DialogueLine[];
   estimatedDurationSec: number;
   scenes: ScenePlan[];
   masterGeminiWebPrompt: string;
