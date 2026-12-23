@@ -14,10 +14,10 @@ function getVoiceProfile(
   tone: VoiceTone,
   defaultVoice: string
 ): { voice: string; pitch: string; rate: string } {
-  // Choose distinct voice per character role
+  // Use native Hindi neural voices for natural Indian pronunciation (avoid harsh pitch distortion)
   let voice = defaultVoice;
   let pitchHz = 0;
-  let ratePct = 4;
+  let ratePct = 5;
 
   switch (speaker) {
     case "narrator":
@@ -26,39 +26,37 @@ function getVoiceProfile(
       ratePct = 6;
       break;
     case "character_male_1":
-      // Deeper, authoritative / older male character (e.g. Landlord, Officer)
       voice = "hi-IN-MadhurNeural";
-      pitchHz = -14;
-      ratePct = -4;
+      pitchHz = -5;
+      ratePct = -2;
       break;
     case "character_male_2":
-      // Younger / expressive male friend or protagonist
-      voice = "en-IN-PrabhatNeural";
-      pitchHz = 8;
-      ratePct = 5;
+      voice = "hi-IN-MadhurNeural";
+      pitchHz = 3;
+      ratePct = 6;
       break;
     case "character_female_1":
       voice = "hi-IN-SwaraNeural";
-      pitchHz = 4;
+      pitchHz = 2;
       ratePct = 4;
       break;
   }
 
-  // Adjust tone modifiers
+  // Subtle tone adjustments so voice stays natural and human-like
   if (tone === "stern") {
-    pitchHz -= 4;
-    ratePct -= 4;
+    pitchHz -= 2;
+    ratePct -= 3;
   } else if (tone === "shocked") {
-    pitchHz += 8;
-    ratePct += 6;
-  } else if (tone === "energetic") {
     pitchHz += 3;
-    ratePct += 6;
+    ratePct += 4;
+  } else if (tone === "energetic") {
+    pitchHz += 1;
+    ratePct += 4;
   } else if (tone === "casual") {
     ratePct += 2;
   } else if (tone === "calm") {
-    pitchHz -= 2;
-    ratePct -= 4;
+    pitchHz -= 1;
+    ratePct -= 3;
   }
 
   return {
