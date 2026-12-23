@@ -1,0 +1,72 @@
+name: Polish & Upload YouTube Short
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: "Direct download URL of the approved Short video"
+        required: true
+        type: string
+      title:
+        description: "YouTube Short title"
+        required: true
+        type: string
+      description:
+        description: "YouTube Short description"
+        required: false
+        default: ""
+        type: string
+      tags:
+        description: "Comma-separated YouTube tags"
+        required: false
+        default: "shorts,hindi,facts"
+        type: string
+      script:
+        description: "Hinglish script for caption timing"
+        required: false
+        default: ""
+        type: string
+      add_captions:
+        description: "Burn Hinglish pop captions & normalize audio"
+        required: false
+        default: "true"
+        type: string
+      privacy_status:
+        description: "YouTube privacy status (private, unlisted, public)"
+        required: false
+        default: "private"
+        type: string
+
+jobs:
+  polish-and-upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg & Fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-dejavu-core
+
+      - name: Install Python dependencies
+        run: pip install -r scripts/requirements.txt
+
+      - name: Run Polish & YouTube Upload Worker
+        env:
+          VIDEO_URL: ${{ inputs.video_url }}
+          YT_TITLE: ${{ inputs.title }}
+          YT_DESCRIPTION: ${{ inputs.description }}
+          YT_TAGS: ${{ inputs.tags }}
+          SCRIPT_TEXT: ${{ inputs.script }}
+          ADD_CAPTIONS: ${{ inputs.add_captions }}
+          PRIVACY_STATUS: ${{ inputs.privacy_status }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: python scripts/worker.py
