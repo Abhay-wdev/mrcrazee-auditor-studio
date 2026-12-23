@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   ClipboardCopy,
+  Download,
   Film,
   Loader2,
   RefreshCw,
@@ -12,6 +13,7 @@ import {
   ShieldCheck,
   Sparkles,
   Upload,
+  Volume2,
   Youtube,
 } from "lucide-react";
 import { extractFramesFromVideoFile } from "@/lib/frame-extractor";
@@ -60,6 +62,12 @@ export default function AuditorStudioPage() {
   const [planError, setPlanError] = useState<string | null>(null);
   const [plan, setPlan] = useState<ShortPlan | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Voiceover state
+  const [voiceName, setVoiceName] = useState("hi-IN-MadhurNeural");
+  const [voiceLoading, setVoiceLoading] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [voiceUrl, setVoiceUrl] = useState<string | null>(null);
 
   // Step 2: Auditor state
   const [frames, setFrames] = useState<FrameInput[]>([]);
@@ -118,6 +126,34 @@ export default function AuditorStudioPage() {
       setPlanError(err instanceof Error ? err.message : "Unknown error.");
     } finally {
       setPlanLoading(false);
+    }
+  }
+
+  async function handleGenerateVoice() {
+    if (!plan?.fullScript) return;
+    setVoiceLoading(true);
+    setVoiceError(null);
+    if (voiceUrl) {
+      URL.revokeObjectURL(voiceUrl);
+      setVoiceUrl(null);
+    }
+
+    try {
+      const res = await fetch("/api/voice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: plan.fullScript, voice: voiceName }),
+      });
+      if (!res.ok) {
+        const errData = (await res.json()) as { error?: string };
+        throw new Error(errData.error || "Voice generation failed.");
+      }
+      const blob = await res.blob();
+      setVoiceUrl(URL.createObjectURL(blob));
+    } catch (err) {
+      setVoiceError(err instanceof Error ? err.message : "Voice generation failed.");
+    } finally {
+      setVoiceLoading(false);
     }
   }
 
@@ -381,6 +417,55 @@ export default function AuditorStudioPage() {
                     <p className="text-xs leading-relaxed text-zinc-300 bg-zinc-950 p-3.5 rounded-xl border border-zinc-800 whitespace-pre-wrap">
                       {plan.fullScript}
                     </p>
+
+                    <div className="pt-2 border-t border-zinc-800/80 space-y-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={voiceName}
+                          onChange={(e) => setVoiceName(e.target.value)}
+                          className="rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-xs focus:outline-none focus:border-emerald-500"
+                        >
+                          <option value="hi-IN-MadhurNeural">Madhur (Hindi/Hinglish Male)</option>
+                          <option value="hi-IN-SwaraNeural">Swara (Hindi/Hinglish Female)</option>
+                          <option value="en-IN-PrabhatNeural">Prabhat (Indian English Male)</option>
+                          <option value="en-IN-NeerjaNeural">Neerja (Indian English Female)</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={handleGenerateVoice}
+                          disabled={voiceLoading}
+                          className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-semibold transition"
+                        >
+                          {voiceLoading ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              Generating Voice...
+                            </>
+                          ) : (
+                            <>
+                              <Volume2 className="h-3.5 w-3.5" />
+                              Generate Voiceover (.mp3)
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      {voiceError && (
+                        <p className="text-[11px] text-rose-400">{voiceError}</p>
+                      )}
+                      {voiceUrl && (
+                        <div className="flex flex-wrap items-center gap-3 bg-zinc-950 p-2.5 rounded-xl border border-zinc-800">
+                          <audio controls src={voiceUrl} className="h-8 flex-1 min-w-[180px]" />
+                          <a
+                            href={voiceUrl}
+                            download="mrcrazee-voiceover.mp3"
+                            className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-medium"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            Download MP3
+                          </a>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
