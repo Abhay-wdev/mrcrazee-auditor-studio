@@ -127,7 +127,7 @@ def polish_video(input_mp4: Path, output_mp4: Path, script: str, add_captions: b
         "ffmpeg", "-y",
         "-i", str(input_mp4),
         "-vf", vf,
-        "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
+        "-af", "silenceremove=start_periods=1:start_silence=0.05:start_threshold=-42dB:stop_periods=-1:stop_duration=0.22:stop_threshold=-42dB,loudnorm=I=-14:TP=-1.5:LRA=11",
         "-c:v", "libx264", "-preset", "medium", "-crf", "19",
         "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
         "-movflags", "+faststart",
