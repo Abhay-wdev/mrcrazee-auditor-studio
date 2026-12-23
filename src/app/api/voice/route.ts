@@ -2,19 +2,26 @@ import { NextResponse } from "next/server";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import type { DialogueLine, SpeakerRole, VoiceTone } from "@/lib/types";
 
-const ALLOWED_VOICES = new Set([
+const ALLOWED_EDGE_VOICES = new Set([
   "hi-IN-MadhurNeural",
   "hi-IN-SwaraNeural",
   "en-IN-PrabhatNeural",
   "en-IN-NeerjaNeural",
 ]);
 
-function getVoiceProfile(
+// Built-in ElevenLabs premade voices available on free & paid tiers
+const ELEVENLABS_VOICES: Record<SpeakerRole, string> = {
+  narrator: "pNInz6obpgDQGcFmaJgB", // Adam
+  character_male_1: "VR6AewLTigWG4xSOukaG", // Arnold (stern/authoritative)
+  character_male_2: "TxGEqnHWrfWFTfGW9XjX", // Josh (young/casual)
+  character_female_1: "21m00Tcm4TlvDq8ikWAM", // Rachel (expressive female)
+};
+
+function getEdgeVoiceProfile(
   speaker: SpeakerRole,
   tone: VoiceTone,
   defaultVoice: string
 ): { voice: string; pitch: string; rate: string } {
-  // Use native Hindi neural voices for natural Indian pronunciation (avoid harsh pitch distortion)
   let voice = defaultVoice;
   let pitchHz = 0;
   let ratePct = 5;
@@ -42,7 +49,6 @@ function getVoiceProfile(
       break;
   }
 
-  // Subtle tone adjustments so voice stays natural and human-like
   if (tone === "stern") {
     pitchHz -= 2;
     ratePct -= 3;
@@ -66,7 +72,7 @@ function getVoiceProfile(
   };
 }
 
-async function synthesizeSegment(
+async function synthesizeEdgeSegment(
   text: string,
   voice: string,
   pitch: string,
@@ -86,15 +92,69 @@ async function synthesizeSegment(
   }
 }
 
+async function synthesizeElevenLabsSegment(
+  apiKey: string,
+  text: string,
+  speaker: SpeakerRole,
+  tone: VoiceTone
+): Promise<Buffer> {
+  const voiceId = ELEVENLABS_VOICES[speaker] ?? ELEVENLABS_VOICES.narrator;
+  const stability = tone === "stern" || tone === "calm" ? 0.65 : 0.4;
+  const style = tone === "shocked" || tone === "energetic" ? 0.45 : 0.25;
+
+  const res = await fetch(
+    `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`,
+    {
+      method: "POST",
+      headers: {
+        "xi-api-key": apiKey,
+        "Content-Type": "application/json",
+        Accept: "audio/mpeg",
+      },
+      body: JSON.stringify({
+        text,
+        model_id: "eleven_multilingual_v2",
+        voice_settings: {
+          stability,
+          similarity_boost: 0.78,
+          style,
+          use_speaker_boost: true,
+        },
+      }),
+    }
+  );
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`ElevenLabs API error (${res.status}): ${errText}`);
+  }
+
+  return Buffer.from(await res.arrayBuffer());
+}
+
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
       text?: string;
       voice?: string;
+      provider?: "auto" | "edge" | "elevenlabs";
       dialogueLines?: DialogueLine[];
     };
 
-    const defaultVoice = ALLOWED_VOICES.has(body.voice ?? "")
+    const elevenLabsKey = process.env.ELEVENLABS_API_KEY?.trim();
+    const useElevenLabs =
+      body.provider === "elevenlabs"
+        ? Boolean(elevenLabsKey)
+        : body.provider !== "edge" && Boolean(elevenLabsKey);
+
+    if (body.provider === "elevenlabs" && !elevenLabsKey) {
+      return NextResponse.json(
+        { error: "ELEVENLABS_API_KEY is not configured in Vercel Environment Variables." },
+        { status: 400 }
+      );
+    }
+
+    const defaultEdgeVoice = ALLOWED_EDGE_VOICES.has(body.voice ?? "")
       ? (body.voice as string)
       : "hi-IN-MadhurNeural";
 
@@ -107,18 +167,20 @@ export async function POST(req: Request) {
     if (lines.length > 0) {
       const segments: Buffer[] = [];
       for (const line of lines.slice(0, 30)) {
-        const profile = getVoiceProfile(
-          line.speaker || "narrator",
-          line.tone || "energetic",
-          defaultVoice
-        );
-        const seg = await synthesizeSegment(
-          line.text.trim().slice(0, 500),
-          profile.voice,
-          profile.pitch,
-          profile.rate
-        );
-        segments.push(seg);
+        const speaker = line.speaker || "narrator";
+        const tone = line.tone || "energetic";
+        const cleanText = line.text.trim().slice(0, 500);
+
+        if (useElevenLabs && elevenLabsKey) {
+          segments.push(
+            await synthesizeElevenLabsSegment(elevenLabsKey, cleanText, speaker, tone)
+          );
+        } else {
+          const profile = getEdgeVoiceProfile(speaker, tone, defaultEdgeVoice);
+          segments.push(
+            await synthesizeEdgeSegment(cleanText, profile.voice, profile.pitch, profile.rate)
+          );
+        }
       }
       audioBuffer = Buffer.concat(segments);
     } else {
@@ -129,12 +191,22 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
-      audioBuffer = await synthesizeSegment(
-        text.slice(0, 3000),
-        defaultVoice,
-        "+0Hz",
-        "+6%"
-      );
+
+      if (useElevenLabs && elevenLabsKey) {
+        audioBuffer = await synthesizeElevenLabsSegment(
+          elevenLabsKey,
+          text.slice(0, 2500),
+          "narrator",
+          "energetic"
+        );
+      } else {
+        audioBuffer = await synthesizeEdgeSegment(
+          text.slice(0, 3000),
+          defaultEdgeVoice,
+          "+0Hz",
+          "+6%"
+        );
+      }
     }
 
     return new NextResponse(new Uint8Array(audioBuffer), {
@@ -142,6 +214,7 @@ export async function POST(req: Request) {
       headers: {
         "Content-Type": "audio/mpeg",
         "Content-Disposition": 'attachment; filename="mrcrazee-voiceover.mp3"',
+        "X-Voice-Engine": useElevenLabs ? "elevenlabs" : "edge-tts",
         "Cache-Control": "no-store",
       },
     });
